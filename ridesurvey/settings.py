@@ -10,7 +10,14 @@ RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip(
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1" and not RENDER_EXTERNAL_HOSTNAME
 
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h]
-CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+CSRF_TRUSTED_ORIGINS = [
+    origin
+    for origin in (
+        value.strip()
+        for value in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    )
+    if origin.startswith(("http://", "https://"))
+]
 
 if RENDER_EXTERNAL_HOSTNAME:
     if RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
