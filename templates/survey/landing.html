@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}2-minute commuter survey · {{ study.organization }}{% endblock %}
+{% block body_class %}page-landing{% endblock %}
+{% block masthead_action %}
+  <a class="button button--small button--secondary" href="{{ next_url }}">
+    {% if resuming %}Continue survey{% else %}Start survey{% endif %}
+  </a>
+{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="shell">
+    <div class="hero__inner">
+      <h1 class="hero__title">A two-minute survey about your daily commute.</h1>
+      <div class="hero__greeting">
+        <p class="greeting"><span data-greeting>{{ greeting }}</span>.</p>
+        <time class="hero__clock" data-clock datetime="{{ now|date:'c' }}">{{ now|date:"l j F, H:i" }}</time>
+      </div>
+      <p class="hero__subject">{{ study.subtitle }}</p>
+      <p class="hero__lede">
+        We are conducting market research into a scheduled passenger transport service in Accra.
+        Vehicles would leave at set times from selected pickup points. You could choose your
+        departure time, book and pay in advance, and have a seat reserved for you.
+      </p>
+      <div class="hero__actions">
+        <a class="button button--primary" href="{{ next_url }}">
+          {% if resuming %}Continue the survey{% else %}Start the survey{% endif %}
+        </a>
+      </div>
+      {% if resuming %}
+        <p class="resume-note">
+          You left off on part {{ current_part }} of {{ steps|length }}.
+          <a class="inline-link" href="?restart=1">Start over</a>
+        </p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="closing">
+  <div class="shell closing__inner">
+    <div>
+      <p class="closing__kicker">Ready when you are</p>
+      <h2 class="closing__title">Two minutes. A clearer picture of the Accra commute.</h2>
+    </div>
+    <a class="button button--light" href="{{ next_url }}">
+      {% if resuming %}Continue the survey{% else %}Start the survey{% endif %}
+    </a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ step_config.title }} · {{ study.organization }}{% endblock %}
+{% block body_class %}page-survey{% endblock %}
+{% block masthead_action %}
+  <a class="text-link" href="{% url 'survey:landing' %}">Exit survey</a>
+{% endblock %}
+{% block progress %}
+<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress }}" aria-label="Survey progress: part {{ step_number }} of {{ step_total }}">
+  <span class="progress__fill" style="width: {{ progress }}%"></span>
+</div>
+{% endblock %}
+{% block content %}
+<section class="survey-main">
+  <div class="survey-shell">
+    <header class="survey-head">
+      <p class="survey-kicker">Part {{ step_number }} of {{ step_total }} <span aria-hidden="true">/</span> {{ step_config.nav_label }}</p>
+      <h1 class="survey-title">{{ step_config.title }}</h1>
+      <p class="survey-lede">{{ step_config.intro }}</p>
+    </header>
+
+    {% if form.errors %}
+      <div class="alert" role="alert">
+        <strong>Some answers need attention.</strong>
+        <span>Check the questions marked below, then try again.</span>
+      </div>
+    {% endif %}
+
+    <form method="post" class="survey-form" data-survey-form novalidate>
+      {% csrf_token %}
+      {% for row in fields %}
+        {% include "survey/_question.html" with field=row.field number=row.number %}
+      {% endfor %}
+
+      {% if is_last %}
+        <p class="fineprint">
+          Submitting records your answers. If you opted into the pilot, your contact details will
+          only be used to discuss the first free trip.
+        </p>
+      {% endif %}
+
+      <div class="form-actions">
+        <a class="button button--quiet" href="{{ previous }}">Back</a>
+        <button class="button button--primary" type="submit">
+          {% if is_last %}Submit answers{% else %}Continue{% endif %}
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

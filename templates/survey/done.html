@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Thank you · {{ study.organization }}{% endblock %}
+{% block body_class %}page-finish{% endblock %}
+{% block masthead_action %}
+  <a class="text-link" href="{% url 'survey:landing' %}">Survey home</a>
+{% endblock %}
+{% block content %}
+<section class="finish-wrap">
+  <div class="finish">
+    <p class="eyebrow">Response recorded</p>
+    <h1 class="finish__title">Thank you for your time.</h1>
+    {% if pilot_interest %}
+      <p class="finish__lede">
+        Your answers are in. We also have your contact details and will reach out about the first
+        free pilot trip.
+      </p>
+    {% else %}
+      <p class="finish__lede">
+        Your answers are in. They will help shape where the service stops, when it leaves and what
+        it charges.
+      </p>
+    {% endif %}
+
+    <dl class="finish__meta">
+      {% if reference %}
+        <div>
+          <dt>Reference</dt>
+          <dd>{{ reference }}</dd>
+        </div>
+      {% endif %}
+      <div>
+        <dt>Submitted</dt>
+        <dd><time datetime="{{ now|date:'c' }}">{{ now|date:"j F Y, H:i" }}</time></dd>
+      </div>
+    </dl>
+
+    <div class="finish__actions">
+      <a class="button button--primary" href="{% url 'survey:landing' %}">Start another response</a>
+      <a class="button button--quiet" href="mailto:{{ study.contact_email }}?subject=Rash%20Ride%20commuter%20survey">Contact the study</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

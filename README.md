@@ -1,0 +1,96 @@
+# Rash Ride commuter survey
+
+A survey-first site and staff response admin for Rash Ride's planned scheduled passenger service
+in Accra. The questionnaire follows the **2-Minute Commuter Survey Questionnaire** (Accra draft):
+short market research about how people travel now and whether a scheduled service with advance
+seat reservation would help.
+
+The landing page introduces the study and the two-minute format; consent and data use are
+explained on the next page. The survey itself is one question group per page with a progress bar,
+server-side validation and back navigation:
+
+1. Your usual journey
+2. Your biggest transport problem (choose one)
+3. The service (choose up to three features)
+4. Booking, payment and concerns
+5. Optional pilot contact
+
+Consent is collected before part one. Declining ends the survey without saving anything. Answers
+are held in the session until the final part is submitted, then stored as one `SurveyResponse`.
+Conditional "Other" and follow-up fields are cleared server-side when they do not apply.
+
+## Run locally
+
+    pip install -r requirements.txt
+    python manage.py migrate
+    python manage.py createsuperuser
+    python manage.py runserver
+
+Open http://127.0.0.1:8000/?entry=landing. Enumerators can add `&enum=E7&loc=Madina` to tag a
+response with an enumerator ID and location. The same details can be entered in the Django admin.
+
+On Windows, run the dev server with `--noreload` if the autoreloader hits a `tcgetattr` error:
+
+    python manage.py runserver --noreload
+
+## Design
+
+The site uses a crisp blue-and-white research-survey style: white surfaces, a light blue
+background, deep navy text, a strong blue accent and a blue wordmark block. Mona Sans is
+self-hosted from `static/fonts/` under the SIL Open Font License. There is no theme toggle, no
+third-party font service, no analytics and no decorative icon set.
+
+Survey pages are a single readable column with numbered questions, a progress bar and a persistent
+primary action. The layout is responsive from small phones upward, keyboard focus is visible, and
+motion is removed when the visitor prefers reduced motion.
+
+## Content and architecture
+
+- `survey/content.py` is the single source of study metadata, step order, labels, introductions
+  and summaries.
+- `survey/forms.py` holds validation, choice limits and conditional-field rules. The biggest
+  problem is a single choice; the features question is capped at three.
+- `survey/views.py` runs the session wizard, resume state and final save.
+- `survey/presentation.py` numbers primary questions only; follow-up fields stay unnumbered.
+- `survey/context_processors.py` exposes the study metadata to every template.
+- `templates/survey/` contains the landing, consent, step, thank-you and declined pages.
+- `static/css/site.css` is the design system: blue-and-white palette, typography, form controls,
+  responsive layout, reduced-motion support and keyboard-visible focus states.
+- `static/js/` adds the local-time greeting and clock, choice counts, conditional fields and
+  submit guard. Every page still works without JavaScript for the core flow.
+
+The live greeting and clock use the visitor's device time; the server falls back to
+`Africa/Accra`.
+
+## Tests
+
+    python manage.py check
+    python manage.py test survey
+
+The tests cover the full flow, consent and decline paths, selection limits, conditional fields,
+pilot contact, CSV export and admin permissions.
+
+## Production settings (environment variables)
+
+- `DJANGO_SECRET_KEY`: required, long and random.
+- `DJANGO_DEBUG=0`
+- `DJANGO_ALLOWED_HOSTS=surveys.trotxi.com`
+- `DJANGO_CSRF_TRUSTED_ORIGINS=https://surveys.trotxi.com`
+- `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (and optional
+  `POSTGRES_PORT`). Without `POSTGRES_HOST`, SQLite is used.
+
+Sessions last one hour, which is enough time to finish the survey without leaving stale state in
+the database.
+
+## Exporting
+
+Sign in at `/admin/`, open **Survey responses**, select rows and choose
+**Export selected responses to CSV**. The export includes one column per answer key, with
+multi-select answers joined by semicolons.
+
+## Deploy
+
+    docker build -t rash-ride-survey .
+    docker run -p 8000:8000 --env-file .env rash-ride-survey
+
+Run `python manage.py migrate` inside the container on first deploy.

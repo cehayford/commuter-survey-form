@@ -1,0 +1,260 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from .export import responses_csv
+from .forms import BookingForm, ServiceForm
+from .models import SurveyResponse
+from .presentation import numbered_fields
+
+JOURNEY = {
+    "start": "Madina",
+    "destination": "Kwame Nkrumah Circle",
+    "frequency": "daily",
+    "morning": "6-9",
+    "evening": "4-6",
+    "fare": "5.00",
+}
+PROBLEM = {
+    "problem": "long-wait",
+    "problem_other": "",
+}
+SERVICE = {
+    "useful": "very",
+    "likely": "very",
+    "features": ["fixed-time", "guaranteed-seat", "nearby-pickup"],
+    "extra_pay": "no",
+    "extra_amount": "",
+}
+BOOKING = {
+    "booking": "app",
+    "booking_other": "",
+    "payment": "momo",
+    "payment_other": "",
+    "packages": "weekly",
+    "concern": "other",
+    "concern_other": "Safety on the last stretch",
+    "wish": "",
+}
+PILOT_NO = {
+    "pilot": "no",
+    "pilot_name": "Ama Mensah",
+    "pilot_phone": "024 000 0000",
+    "pilot_consent": "on",
+}
+
+
+class SurveyFlowTests(TestCase):
+    def start(self):
+        self.client.get(reverse("survey:landing"), {"entry": "landing", "enum": "E7", "loc": "Madina"})
+        self.client.post(reverse("survey:consent"), {"consent": "yes"})
+
+    def complete_first_four(self):
+        self.start()
+        for index, data in enumerate([JOURNEY, PROBLEM, SERVICE, BOOKING]):
+            response = self.client.post(reverse("survey:step", kwargs={"step": index}), data)
+            self.assertEqual(response.status_code, 302)
+
+    def test_landing_shows_greeting_and_timestamp(self):
+        response = self.client.get(reverse("survey:landing"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<time")
+        self.assertContains(response, "data-greeting")
+        self.assertRegex(response.content.decode(), r"Good (morning|afternoon|evening)")
+
+    def test_landing_does_not_link_to_a_separate_product_site(self):
+        response = self.client.get(reverse("survey:landing"))
+        self.assertNotContains(response, "rash-go")
+        self.assertContains(response, "A two-minute survey about your daily commute.")
+
+    def test_declining_records_nothing(self):
+        self.client.get(reverse("survey:landing"))
+        response = self.client.post(reverse("survey:consent"), {"consent": "no"})
+        self.assertRedirects(response, reverse("survey:declined"))
+        self.assertEqual(SurveyResponse.objects.count(), 0)
+        self.assertNotIn("survey", self.client.session)
+
+    def test_consent_requires_a_choice(self):
+        self.client.get(reverse("survey:landing"))
+        response = self.client.post(reverse("survey:consent"), {})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Please choose Yes or No to continue.")
+        self.assertIsNone(self.client.session["survey"]["started_at"])
+
+    def test_full_flow_saves_one_response_with_metadata(self):
+        self.start()
+        for index, data in enumerate([JOURNEY, PROBLEM, SERVICE, BOOKING]):
+            response = self.client.post(reverse("survey:step", kwargs={"step": index}), data)
+            self.assertEqual(response.status_code, 302)
+
+        response = self.client.post(
+            reverse("survey:step", kwargs={"step": 4}), PILOT_NO, follow=True,
+        )
+        self.assertContains(response, "Thank you for your time.")
+        self.assertContains(response, "RR-")
+
+        self.assertEqual(SurveyResponse.objects.count(), 1)
+        saved = SurveyResponse.objects.get()
+        self.assertEqual(saved.answers["start"], "Madina")
+        self.assertEqual(saved.answers["fare"], "5.00")
+        self.assertEqual(saved.answers["problem"], "long-wait")
+        self.assertEqual(saved.answers["features"], ["fixed-time", "guaranteed-seat", "nearby-pickup"])
+        self.assertEqual(saved.answers["concern_other"], "Safety on the last stretch")
+        self.assertEqual(saved.answers["pilot_name"], "")
+        self.assertEqual(saved.answers["pilot_phone"], "")
+        self.assertIs(saved.answers["pilot_consent"], False)
+        self.assertEqual(saved.enumerator, "E7")
+        self.assertEqual(saved.location, "Madina")
+        self.assertIsNotNone(saved.started_at)
+
+    def test_step_without_consent_redirects_to_consent(self):
+        response = self.client.get(reverse("survey:step", kwargs={"step": 0}))
+        self.assertRedirects(response, reverse("survey:consent"))
+
+    def test_cannot_skip_ahead(self):
+        self.start()
+        response = self.client.get(reverse("survey:step", kwargs={"step": 2}))
+        self.assertRedirects(response, reverse("survey:step", kwargs={"step": 0}))
+
+    def test_out_of_range_step_is_not_found(self):
+        self.start()
+        response = self.client.get(reverse("survey:step", kwargs={"step": 9}))
+        self.assertEqual(response.status_code, 404)
+
+    def test_invalid_step_is_not_saved_and_shows_errors(self):
+        self.start()
+        response = self.client.post(reverse("survey:step", kwargs={"step": 0}), {})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Enter your starting area.")
+        self.assertEqual(self.client.session["survey"]["answers"], {})
+
+    def test_feature_choice_limit_is_enforced(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+        self.client.post(reverse("survey:step", kwargs={"step": 1}), PROBLEM)
+        data = dict(
+            SERVICE,
+            features=["fixed-time", "guaranteed-seat", "nearby-pickup", "app-booking"],
+        )
+        response = self.client.post(reverse("survey:step", kwargs={"step": 2}), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Choose no more than 3.")
+        self.assertNotIn("features", self.client.session["survey"]["answers"])
+
+    def test_other_problem_requires_text(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+        response = self.client.post(
+            reverse("survey:step", kwargs={"step": 1}),
+            {"problem": "other", "problem_other": ""},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Please specify.")
+
+    def test_extra_amount_required_when_willing_to_pay_more(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+        self.client.post(reverse("survey:step", kwargs={"step": 1}), PROBLEM)
+        data = dict(SERVICE, extra_pay="yes", extra_amount="")
+        response = self.client.post(reverse("survey:step", kwargs={"step": 2}), data)
+        self.assertContains(response, "Enter the most you would pay.")
+
+    def test_extra_amount_cleared_when_not_paying_more(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+        self.client.post(reverse("survey:step", kwargs={"step": 1}), PROBLEM)
+        data = dict(SERVICE, extra_pay="no", extra_amount="2.00")
+        response = self.client.post(reverse("survey:step", kwargs={"step": 2}), data)
+        self.assertEqual(response.status_code, 302)
+        self.assertIsNone(self.client.session["survey"]["answers"]["extra_amount"])
+
+    def test_pilot_requires_name_phone_and_consent(self):
+        self.complete_first_four()
+        data = {"pilot": "yes", "pilot_name": "", "pilot_phone": "abc", "pilot_consent": ""}
+        response = self.client.post(reverse("survey:step", kwargs={"step": 4}), data)
+        self.assertContains(response, "Enter your name.")
+        self.assertContains(response, "Enter a phone number, for example 024 000 0000.")
+        self.assertContains(response, "Please tick this box to be contacted.")
+
+    def test_pilot_contact_is_saved_when_accepted(self):
+        self.complete_first_four()
+        data = {
+            "pilot": "yes",
+            "pilot_name": "Ama Mensah",
+            "pilot_phone": "024 000 0000",
+            "pilot_consent": "on",
+        }
+        response = self.client.post(reverse("survey:step", kwargs={"step": 4}), data)
+        self.assertRedirects(response, reverse("survey:done"))
+        saved = SurveyResponse.objects.get()
+        self.assertEqual(saved.answers["pilot_name"], "Ama Mensah")
+        self.assertEqual(saved.answers["pilot_phone"], "024 000 0000")
+        self.assertIs(saved.answers["pilot_consent"], True)
+
+    def test_landing_offers_to_resume_an_active_response(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+        response = self.client.get(reverse("survey:landing"))
+        self.assertContains(response, "Continue the survey")
+        self.assertTrue(response.context["resuming"])
+        self.assertEqual(response.context["current_part"], 2)
+
+        response = self.client.get(reverse("survey:landing"), {"entry": "landing"})
+        self.assertContains(response, "Start the survey")
+        self.assertFalse(response.context["resuming"])
+
+    def test_feature_step_renders_selection_limit_hooks(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+        self.client.post(reverse("survey:step", kwargs={"step": 1}), PROBLEM)
+        response = self.client.get(reverse("survey:step", kwargs={"step": 2}))
+        self.assertContains(response, 'data-max-choices="3"')
+        self.assertContains(response, "data-choice-count")
+
+
+class PresentationTests(TestCase):
+    def test_follow_up_fields_are_not_numbered(self):
+        numbers = {row.field.name: row.number for row in numbered_fields(BookingForm())}
+        self.assertEqual(numbers["booking"], 1)
+        self.assertIsNone(numbers["booking_other"])
+        self.assertEqual(numbers["payment"], 2)
+        self.assertIsNone(numbers["payment_other"])
+        self.assertEqual(numbers["packages"], 3)
+        self.assertEqual(numbers["concern"], 4)
+        self.assertIsNone(numbers["concern_other"])
+        self.assertEqual(numbers["wish"], 5)
+
+    def test_extra_payment_is_a_conditional_follow_up(self):
+        rows = {row.field.name: row for row in numbered_fields(ServiceForm())}
+        self.assertEqual(rows["extra_pay"].number, 4)
+        self.assertTrue(rows["extra_amount"].conditional)
+        self.assertIsNone(rows["extra_amount"].number)
+
+
+class ExportTests(TestCase):
+    def test_csv_has_header_and_one_row_per_response(self):
+        SurveyResponse.objects.create(
+            answers={"start": "Madina", "fare": "5", "features": ["fixed-time", "guaranteed-seat"]},
+            enumerator="E1",
+        )
+        SurveyResponse.objects.create(answers={"start": "Circle", "fare": "3"}, enumerator="E2")
+        response = responses_csv(SurveyResponse.objects.all())
+        lines = response.content.decode().splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertIn("start", lines[0])
+        self.assertIn("Madina", lines[1])
+        self.assertIn("fixed-time; guaranteed-seat", lines[1])
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+
+    def test_admin_export_action_requires_staff_login(self):
+        response_row = SurveyResponse.objects.create(answers={"start": "Madina"})
+        url = reverse("admin:survey_surveyresponse_changelist")
+        payload = {"action": "export_csv", "_selected_action": [str(response_row.pk)]}
+        response = self.client.post(url, payload)
+        self.assertEqual(response.status_code, 302)
+
+        user = get_user_model().objects.create_superuser("admin", "a@example.com", "pw-for-tests-123")
+        self.client.force_login(user)
+        response = self.client.post(url, payload)
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        self.assertIn("Madina", response.content.decode())

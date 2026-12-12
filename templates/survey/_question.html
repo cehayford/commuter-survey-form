@@ -1,0 +1,64 @@
+{% load survey_tags %}{% with widget=field|widget_type %}
+  {% if widget == "radioselect" or widget == "checkboxselectmultiple" %}
+    <fieldset class="question question--choice{% if field|is_conditional %} question--conditional{% endif %}{% if field.errors %} has-error{% endif %}" data-question{% if widget == "checkboxselectmultiple" and field.field.widget.max_choices %} data-max-choices="{{ field.field.widget.max_choices }}"{% endif %}>
+      <legend class="question__label">
+        {% if number %}<span class="question__num">{{ number|stringformat:"02d" }}</span>{% endif %}
+        <span class="question__text">{{ field.label }}</span>
+        {% if not field.field.required and not field|is_conditional %}<span class="question__tag">Optional</span>{% endif %}
+      </legend>
+      {% if field.help_text %}
+        <p class="question__hint" id="{{ field.id_for_label }}_hint">{{ field.help_text }}</p>
+      {% endif %}
+      <div class="options">
+        {% for option in field %}
+          <label class="option{% if widget == 'checkboxselectmultiple' %} option--multi{% endif %}" for="{{ option.id_for_label }}">
+            {{ option.tag }}
+            <span class="option__mark" aria-hidden="true"></span>
+            <span class="option__text">{{ option.choice_label }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      {% if field.errors %}
+        <ul class="field-error" role="alert">
+          {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      {% if widget == "checkboxselectmultiple" %}
+        <p class="choice-count" data-choice-count aria-live="polite"></p>
+      {% endif %}
+    </fieldset>
+  {% elif widget == "checkboxinput" %}
+    <div class="question question--check{% if field|is_conditional %} question--conditional{% endif %}{% if field.errors %} has-error{% endif %}" data-question>
+      <label class="check" for="{{ field.id_for_label }}">
+        {{ field }}
+        <span>{{ field.label }}</span>
+      </label>
+      {% if field.help_text %}<p class="question__hint" id="{{ field.id_for_label }}_hint">{{ field.help_text }}</p>{% endif %}
+      {% if field.errors %}
+        <ul class="field-error" role="alert">
+          {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="question{% if field|is_conditional %} question--conditional{% endif %}{% if field.errors %} has-error{% endif %}" data-question>
+      <label class="question__label" for="{{ field.id_for_label }}">
+        {% if number %}<span class="question__num">{{ number|stringformat:"02d" }}</span>{% endif %}
+        <span class="question__text">{{ field.label }}</span>
+        {% if not field.field.required and not field|is_conditional %}<span class="question__tag">Optional</span>{% endif %}
+      </label>
+      {% if field.help_text %}
+        <p class="question__hint" id="{{ field.id_for_label }}_hint">{{ field.help_text }}</p>
+      {% endif %}
+      <div class="input-wrap{% if widget == 'numberinput' %} input-wrap--money{% endif %}{% if widget == 'textarea' %} input-wrap--textarea{% endif %}">
+        {% if widget == "numberinput" %}<span class="input-wrap__prefix" aria-hidden="true">GH₵</span>{% endif %}
+        {{ field }}
+      </div>
+      {% if field.errors %}
+        <ul class="field-error" role="alert">
+          {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endwith %}

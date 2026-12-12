@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}No answers recorded · {{ study.organization }}{% endblock %}
+{% block body_class %}page-finish{% endblock %}
+{% block masthead_action %}
+  <a class="text-link" href="{% url 'survey:landing' %}">Survey home</a>
+{% endblock %}
+{% block content %}
+<section class="finish-wrap">
+  <div class="finish">
+    <p class="eyebrow">No answers recorded</p>
+    <h1 class="finish__title">That is all right.</h1>
+    <p class="finish__lede">
+      Nothing has been saved. If you change your mind, the survey takes about two minutes and you
+      can stop at any point before you submit.
+    </p>
+    <div class="finish__actions">
+      <a class="button button--primary" href="{% url 'survey:landing' %}">Back to the survey</a>
+      <a class="button button--quiet" href="mailto:{{ study.contact_email }}?subject=Rash%20Ride%20commuter%20survey">Contact the study</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
