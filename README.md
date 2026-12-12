@@ -79,6 +79,9 @@ pilot contact, CSV export and admin permissions.
 - `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (and optional
   `POSTGRES_PORT`). Without `POSTGRES_HOST`, SQLite is used.
 
+On Render, `RENDER_EXTERNAL_HOSTNAME` is added to the allowed hosts and CSRF origins
+automatically, and `DEBUG` defaults to off unless `DJANGO_DEBUG=1` is set.
+
 Sessions last one hour, which is enough time to finish the survey without leaving stale state in
 the database.
 
