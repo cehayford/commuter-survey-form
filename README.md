@@ -96,4 +96,8 @@ multi-select answers joined by semicolons.
     docker build -t rash-ride-survey .
     docker run -p 8000:8000 --env-file .env rash-ride-survey
 
-Run `python manage.py migrate` inside the container on first deploy.
+The container runs migrations before Gunicorn starts. On Render, set the production
+environment variables in the dashboard; the repository `.env` file is not deployed.
+
+SQLite is fine locally, but Render's filesystem is ephemeral. Use the PostgreSQL variables
+for a production database so responses survive redeploys.
