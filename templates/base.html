@@ -41,8 +41,11 @@
   </main>
 
   <footer class="site-footer">
-    <div class="shell">
+    <div class="shell site-footer__inner">
       <p class="site-footer__legal">&copy; {% now "Y" %} {{ study.organization }}. Answers are used for service research only.</p>
+      {% if user.is_staff %}
+        <a class="text-link" href="{% url 'survey:dashboard' %}">Response dashboard</a>
+      {% endif %}
     </div>
   </footer>
 

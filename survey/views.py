@@ -1,6 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
+from django.contrib.admin.views.decorators import staff_member_required
+from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -9,6 +11,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from .content import STEP_COUNT, STEPS
+from .export import responses_csv, responses_xlsx
 from .forms import ConsentForm
 from .models import SurveyResponse
 from .presentation import numbered_fields
@@ -200,3 +203,45 @@ def done(request):
 @require_http_methods(["GET"])
 def declined(request):
     return render(request, "survey/declined.html")
+
+
+@staff_member_required
+@never_cache
+@require_http_methods(["GET"])
+def dashboard(request):
+    today = timezone.localdate()
+    week_ago = timezone.now() - timedelta(days=7)
+    responses = SurveyResponse.objects.all()
+
+    by_enumerator = (
+        responses.values("enumerator")
+        .annotate(total=Count("id"))
+        .order_by("-total", "enumerator")
+    )
+    by_location = (
+        responses.values("location")
+        .annotate(total=Count("id"))
+        .order_by("-total", "location")
+    )
+
+    return render(request, "survey/dashboard.html", {
+        "total": responses.count(),
+        "today_total": responses.filter(submitted_at__date=today).count(),
+        "week_total": responses.filter(submitted_at__gte=week_ago).count(),
+        "pilot_total": responses.filter(answers__pilot="yes").count(),
+        "by_enumerator": by_enumerator,
+        "by_location": by_location,
+        "recent": responses.order_by("-submitted_at")[:8],
+    })
+
+
+@staff_member_required
+@never_cache
+@require_http_methods(["GET"])
+def dashboard_export(request, file_format):
+    responses = SurveyResponse.objects.all()
+    if file_format == "csv":
+        return responses_csv(responses)
+    if file_format == "xlsx":
+        return responses_xlsx(responses)
+    raise Http404("Unknown export format.")

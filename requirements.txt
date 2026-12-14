@@ -2,3 +2,4 @@ Django==6.0.2
 whitenoise==6.10.0
 gunicorn==23.0.0
 psycopg[binary]==3.3.9
+openpyxl==3.1.2

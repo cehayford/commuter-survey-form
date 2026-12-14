@@ -1,8 +1,13 @@
+from datetime import timedelta
+from io import BytesIO
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
+from openpyxl import load_workbook
 
-from .export import responses_csv
+from .export import responses_csv, responses_xlsx
 from .forms import BookingForm, ServiceForm
 from .models import SurveyResponse
 from .presentation import numbered_fields
@@ -258,3 +263,90 @@ class ExportTests(TestCase):
         response = self.client.post(url, payload)
         self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
         self.assertIn("Madina", response.content.decode())
+
+    def test_xlsx_has_header_and_one_row_per_response(self):
+        SurveyResponse.objects.create(
+            answers={"start": "Madina", "features": ["fixed-time", "guaranteed-seat"]},
+            enumerator="E1",
+        )
+        response = responses_xlsx(SurveyResponse.objects.all())
+        self.assertEqual(
+            response["Content-Type"],
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        sheet = load_workbook(BytesIO(response.content))["Responses"]
+        headers = [cell.value for cell in sheet[1]]
+        self.assertEqual(sheet.max_row, 2)
+        self.assertIn("start", headers)
+        self.assertEqual(sheet.cell(row=2, column=headers.index("start") + 1).value, "Madina")
+        self.assertEqual(
+            sheet.cell(row=2, column=headers.index("features") + 1).value,
+            "fixed-time; guaranteed-seat",
+        )
+
+
+class DashboardTests(TestCase):
+    def setUp(self):
+        self.staff = get_user_model().objects.create_user(
+            "staff", "staff@example.com", "pw-for-tests-123", is_staff=True,
+        )
+        self.visitor = get_user_model().objects.create_user(
+            "visitor", "visitor@example.com", "pw-for-tests-123",
+        )
+
+    def test_dashboard_requires_staff_login(self):
+        response = self.client.get(reverse("survey:dashboard"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("admin:login"), response["Location"])
+
+        self.client.force_login(self.visitor)
+        response = self.client.get(reverse("survey:dashboard"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_dashboard_counts_collected_responses(self):
+        SurveyResponse.objects.create(answers={"pilot": "yes"})
+        SurveyResponse.objects.create(answers={"pilot": "yes"})
+        old = SurveyResponse.objects.create(answers={"pilot": "no"})
+        SurveyResponse.objects.filter(pk=old.pk).update(
+            submitted_at=timezone.now() - timedelta(days=10),
+        )
+
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("survey:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total"], 3)
+        self.assertEqual(response.context["today_total"], 2)
+        self.assertEqual(response.context["week_total"], 2)
+        self.assertEqual(response.context["pilot_total"], 2)
+        self.assertContains(response, "Survey responses")
+
+    def test_dashboard_exports_require_staff_login(self):
+        for file_format in ("csv", "xlsx"):
+            response = self.client.get(
+                reverse("survey:dashboard_export", args=[file_format]),
+            )
+            self.assertEqual(response.status_code, 302)
+
+    def test_dashboard_downloads_csv_and_xlsx(self):
+        SurveyResponse.objects.create(answers={"start": "Madina"})
+        self.client.force_login(self.staff)
+
+        csv_response = self.client.get(reverse("survey:dashboard_export", args=["csv"]))
+        self.assertEqual(csv_response["Content-Type"], "text/csv; charset=utf-8")
+        self.assertIn("rash-ride-responses.csv", csv_response["Content-Disposition"])
+        self.assertIn("Madina", csv_response.content.decode())
+
+        xlsx_response = self.client.get(reverse("survey:dashboard_export", args=["xlsx"]))
+        self.assertEqual(
+            xlsx_response["Content-Type"],
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        self.assertIn("rash-ride-responses.xlsx", xlsx_response["Content-Disposition"])
+        sheet = load_workbook(BytesIO(xlsx_response.content))["Responses"]
+        self.assertEqual(sheet.max_row, 2)
+
+    def test_dashboard_export_rejects_unknown_format(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("survey:dashboard_export", args=["pdf"]))
+        self.assertEqual(response.status_code, 404)

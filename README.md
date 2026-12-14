@@ -50,10 +50,10 @@ motion is removed when the visitor prefers reduced motion.
   and summaries.
 - `survey/forms.py` holds validation, choice limits and conditional-field rules. The biggest
   problem is a single choice; the features question is capped at three.
-- `survey/views.py` runs the session wizard, resume state and final save.
+- `survey/views.py` runs the session wizard, resume state, final save and the staff dashboard.
 - `survey/presentation.py` numbers primary questions only; follow-up fields stay unnumbered.
 - `survey/context_processors.py` exposes the study metadata to every template.
-- `templates/survey/` contains the landing, consent, step, thank-you and declined pages.
+- `templates/survey/` contains the landing, consent, step, thank-you, declined and dashboard pages.
 - `static/css/site.css` is the design system: blue-and-white palette, typography, form controls,
   responsive layout, reduced-motion support and keyboard-visible focus states.
 - `static/js/` adds the local-time greeting and clock, choice counts, conditional fields and
@@ -68,7 +68,7 @@ The live greeting and clock use the visitor's device time; the server falls back
     python manage.py test survey
 
 The tests cover the full flow, consent and decline paths, selection limits, conditional fields,
-pilot contact, CSV export and admin permissions.
+pilot contact, CSV and Excel exports, dashboard counts and admin permissions.
 
 ## Production settings (environment variables)
 
@@ -85,11 +85,15 @@ automatically, and `DEBUG` is always off.
 Sessions last one hour, which is enough time to finish the survey without leaving stale state in
 the database.
 
-## Exporting
+## Dashboard and exporting
 
-Sign in at `/admin/`, open **Survey responses**, select rows and choose
-**Export selected responses to CSV**. The export includes one column per answer key, with
-multi-select answers joined by semicolons.
+Staff can open `/dashboard/` for the response count, daily and weekly totals, pilot interest,
+breakdowns by enumerator and location, and the latest responses. The page links to the admin and
+offers **Download Excel** and **Download CSV** for the full dataset. Exports include one column
+per answer key, with multi-select answers joined by semicolons.
+
+Staff can also sign in at `/admin/`, open **Survey responses**, select rows and choose
+**Export selected responses to CSV**.
 
 ## Deploy
 
