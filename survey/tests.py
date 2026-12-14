@@ -1,7 +1,10 @@
+import os
 from datetime import timedelta
-from io import BytesIO
+from io import BytesIO, StringIO
+from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -350,3 +353,51 @@ class DashboardTests(TestCase):
         self.client.force_login(self.staff)
         response = self.client.get(reverse("survey:dashboard_export", args=["pdf"]))
         self.assertEqual(response.status_code, 404)
+
+
+class EnsureAdminCommandTests(TestCase):
+    def test_creates_superuser_from_environment(self):
+        with mock.patch.dict(
+            os.environ,
+            {
+                "DJANGO_SUPERUSER_USERNAME": "owner",
+                "DJANGO_SUPERUSER_EMAIL": "owner@example.com",
+                "DJANGO_SUPERUSER_PASSWORD": "a-strong-test-password",
+            },
+        ):
+            call_command("ensure_admin", stdout=StringIO())
+
+        user = get_user_model().objects.get(username="owner")
+        self.assertEqual(user.email, "owner@example.com")
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.check_password("a-strong-test-password"))
+
+    def test_leaves_existing_account_unchanged(self):
+        get_user_model().objects.create_superuser(
+            "owner", "old@example.com", "old-password-123",
+        )
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "DJANGO_SUPERUSER_USERNAME": "owner",
+                "DJANGO_SUPERUSER_EMAIL": "new@example.com",
+                "DJANGO_SUPERUSER_PASSWORD": "new-password-456",
+            },
+        ):
+            call_command("ensure_admin", stdout=StringIO())
+
+        user = get_user_model().objects.get(username="owner")
+        self.assertEqual(user.email, "old@example.com")
+        self.assertTrue(user.check_password("old-password-123"))
+        self.assertFalse(user.check_password("new-password-456"))
+
+    def test_skips_without_credentials(self):
+        with mock.patch.dict(
+            os.environ,
+            {"DJANGO_SUPERUSER_USERNAME": "", "DJANGO_SUPERUSER_PASSWORD": ""},
+        ):
+            call_command("ensure_admin", stdout=StringIO())
+
+        self.assertFalse(get_user_model().objects.exists())

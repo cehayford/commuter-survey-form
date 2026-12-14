@@ -78,6 +78,9 @@ pilot contact, CSV and Excel exports, dashboard counts and admin permissions.
 - `DJANGO_CSRF_TRUSTED_ORIGINS=https://surveys.trotxi.com`
 - `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (and optional
   `POSTGRES_PORT`). Without `POSTGRES_HOST`, SQLite is used.
+- `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD`
+  (optional): creates an admin account during deploy if that username does not exist.
+  Remove the password variable after the first successful login; the account stays.
 
 On Render, `RENDER_EXTERNAL_HOSTNAME` is added to the allowed hosts and CSRF origins
 automatically, and `DEBUG` is always off.
