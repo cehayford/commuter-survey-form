@@ -1,6 +1,6 @@
-# Rash Ride commuter survey
+# Rush Ride commuter survey
 
-A survey-first site and staff response admin for Rash Ride's planned scheduled passenger service
+A survey-first site and staff response admin for Rush Ride's planned scheduled passenger service
 in Accra. The questionnaire follows the **2-Minute Commuter Survey Questionnaire** (Accra draft):
 short market research about how people travel now and whether a scheduled service with advance
 seat reservation would help.
@@ -10,7 +10,7 @@ explained on the next page. The survey itself is one question group per page wit
 server-side validation and back navigation:
 
 1. Your usual journey
-2. Your biggest transport problem (choose one)
+2. Your biggest transport problem (choose up to three, or All of the above)
 3. The service (choose up to three features)
 4. Booking, payment and concerns
 5. Optional pilot contact
@@ -26,8 +26,8 @@ Conditional "Other" and follow-up fields are cleared server-side when they do no
     python manage.py createsuperuser
     python manage.py runserver
 
-Open http://127.0.0.1:8000/?entry=landing. Enumerators can add `&enum=E7&loc=Madina` to tag a
-response with an enumerator ID and location. The same details can be entered in the Django admin.
+Open http://127.0.0.1:8000/?entry=landing. The optional `entry` query parameter tags the response
+source; no enumerator or location details are collected.
 
 On Windows, run the dev server with `--noreload` if the autoreloader hits a `tcgetattr` error:
 
@@ -49,7 +49,8 @@ motion is removed when the visitor prefers reduced motion.
 - `survey/content.py` is the single source of study metadata, step order, labels, introductions
   and summaries.
 - `survey/forms.py` holds validation, choice limits and conditional-field rules. The biggest
-  problem is a single choice; the features question is capped at three.
+  problem allows up to three choices or the exclusive "All of the above" / "No major problem"
+  options; the features question is capped at three.
 - `survey/views.py` runs the session wizard, resume state, final save and the staff dashboard.
 - `survey/presentation.py` numbers primary questions only; follow-up fields stay unnumbered.
 - `survey/context_processors.py` exposes the study metadata to every template.
@@ -81,6 +82,8 @@ pilot contact, CSV and Excel exports, dashboard counts and admin permissions.
 - `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD`
   (optional): creates an admin account during deploy if that username does not exist.
   Remove the password variable after the first successful login; the account stays.
+- `DJANGO_ADMIN_PATH`: exactly two URL segments, for example `rr-ops/7f3c9a`. Defaults to
+  `rushride/control`. Set a private value in production; the old `/admin/` route is disabled.
 
 On Render, `RENDER_EXTERNAL_HOSTNAME` is added to the allowed hosts and CSRF origins
 automatically, and `DEBUG` is always off.
@@ -90,18 +93,20 @@ the database.
 
 ## Dashboard and exporting
 
-Staff can open `/dashboard/` for the response count, daily and weekly totals, pilot interest,
-breakdowns by enumerator and location, and the latest responses. The page links to the admin and
-offers **Download Excel** and **Download CSV** for the full dataset. Exports include one column
-per answer key, with multi-select answers joined by semicolons.
+Staff can open `/dashboard/` for the response count, daily and weekly totals, pilot interest and
+the latest responses. The page links to the admin and offers **Download Excel** and **Download
+CSV** for the full dataset (`rush-ride-responses.xlsx` and `rush-ride-responses.csv`). Exports
+include one column per answer key, with multi-select answers joined by semicolons.
 
-Staff can also sign in at `/admin/`, open **Survey responses**, select rows and choose
-**Export selected responses to CSV**.
+Staff can also sign in at the configured admin path, open **Survey responses**, select rows and
+choose **Export selected responses to CSV**. The admin uses "Rush Ride survey administration"
+branding and is not available at `/admin/`; its default path is `/rushride/control/`, and
+`DJANGO_ADMIN_PATH` overrides it with another two-segment path.
 
 ## Deploy
 
-    docker build -t rash-ride-survey .
-    docker run -p 8000:8000 --env-file .env rash-ride-survey
+    docker build -t rush-ride-survey .
+    docker run -p 8000:8000 --env-file .env rush-ride-survey
 
 The container runs migrations before Gunicorn starts. On Render, set the production
 environment variables in the dashboard; the repository `.env` file is not deployed.

@@ -2,7 +2,6 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.contrib.admin.views.decorators import staff_member_required
-from django.db.models import Count
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -29,11 +28,9 @@ def _greeting_for(hour):
     return "Good evening"
 
 
-def _fresh_state(entry="", enumerator="", location=""):
+def _fresh_state(entry=""):
     return {
         "entry": entry,
-        "enumerator": enumerator,
-        "location": location,
         "answers": {},
         "started_at": None,
         "furthest": 0,
@@ -45,8 +42,6 @@ def _state(request):
     if not state:
         return _fresh_state()
     state.setdefault("entry", "")
-    state.setdefault("enumerator", "")
-    state.setdefault("location", "")
     state.setdefault("answers", {})
     state.setdefault("started_at", None)
     state.setdefault("furthest", 0)
@@ -71,11 +66,7 @@ def landing(request):
     params = request.GET
     reset = "entry" in params or "restart" in params
     if reset or SESSION_KEY not in request.session:
-        state = _fresh_state(
-            entry=params.get("entry", "")[:40],
-            enumerator=params.get("enum", "")[:40],
-            location=params.get("loc", "")[:120],
-        )
+        state = _fresh_state(entry=params.get("entry", "")[:40])
         request.session[SESSION_KEY] = state
     else:
         state = _state(request)
@@ -110,11 +101,7 @@ def consent(request):
         if form.cleaned_data["consent"] == "no":
             request.session.pop(SESSION_KEY, None)
             return redirect("survey:declined")
-        state = _fresh_state(
-            entry=state.get("entry", ""),
-            enumerator=state.get("enumerator", ""),
-            location=state.get("location", ""),
-        )
+        state = _fresh_state(entry=state.get("entry", ""))
         state["started_at"] = timezone.now().isoformat()
         request.session[SESSION_KEY] = state
         return redirect("survey:step", step=0)
@@ -175,8 +162,6 @@ def _finish(request, state):
     response = SurveyResponse.objects.create(
         answers=state["answers"],
         entry=state.get("entry", ""),
-        enumerator=state.get("enumerator", ""),
-        location=state.get("location", ""),
         started_at=(
             datetime.fromisoformat(state["started_at"])
             if state.get("started_at")
@@ -213,24 +198,11 @@ def dashboard(request):
     week_ago = timezone.now() - timedelta(days=7)
     responses = SurveyResponse.objects.all()
 
-    by_enumerator = (
-        responses.values("enumerator")
-        .annotate(total=Count("id"))
-        .order_by("-total", "enumerator")
-    )
-    by_location = (
-        responses.values("location")
-        .annotate(total=Count("id"))
-        .order_by("-total", "location")
-    )
-
     return render(request, "survey/dashboard.html", {
         "total": responses.count(),
         "today_total": responses.filter(submitted_at__date=today).count(),
         "week_total": responses.filter(submitted_at__gte=week_ago).count(),
         "pilot_total": responses.filter(answers__pilot="yes").count(),
-        "by_enumerator": by_enumerator,
-        "by_location": by_location,
         "recent": responses.order_by("-submitted_at")[:8],
     })
 

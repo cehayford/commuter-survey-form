@@ -1,6 +1,9 @@
-"""Settings for the Rash Ride commuter survey. Production values come from environment variables."""
+"""Settings for the Rush Ride commuter survey. Production values come from environment variables."""
 import os
+import re
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -8,6 +11,13 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-change-me")
 
 RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1" and not RENDER_EXTERNAL_HOSTNAME
+
+ADMIN_PATH = os.environ.get("DJANGO_ADMIN_PATH", "rushride/control").strip("/")
+if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-]+", ADMIN_PATH):
+    raise ImproperlyConfigured(
+        "DJANGO_ADMIN_PATH must contain exactly two segments using letters, "
+        "numbers, hyphens or underscores."
+    )
 
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h]
 CSRF_TRUSTED_ORIGINS = [

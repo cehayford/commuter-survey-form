@@ -50,78 +50,6 @@
       </article>
     </div>
 
-    <div class="dashboard__columns">
-      <section class="panel" aria-labelledby="by-enumerator">
-        <div class="panel__head">
-          <h2 class="panel__title" id="by-enumerator">By enumerator</h2>
-          <p class="panel__note">{{ total }} total</p>
-        </div>
-        <div class="table-wrap">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Enumerator</th>
-                <th scope="col">Responses</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in by_enumerator %}
-                <tr>
-                  <td>
-                    {% if row.enumerator %}
-                      {{ row.enumerator }}
-                    {% else %}
-                      <span class="muted">Unassigned</span>
-                    {% endif %}
-                  </td>
-                  <td class="num">{{ row.total }}</td>
-                </tr>
-              {% empty %}
-                <tr>
-                  <td class="table__empty" colspan="2">No responses yet.</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="panel" aria-labelledby="by-location">
-        <div class="panel__head">
-          <h2 class="panel__title" id="by-location">By location</h2>
-          <p class="panel__note">{{ total }} total</p>
-        </div>
-        <div class="table-wrap">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">Location</th>
-                <th scope="col">Responses</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in by_location %}
-                <tr>
-                  <td>
-                    {% if row.location %}
-                      {{ row.location }}
-                    {% else %}
-                      <span class="muted">Not specified</span>
-                    {% endif %}
-                  </td>
-                  <td class="num">{{ row.total }}</td>
-                </tr>
-              {% empty %}
-                <tr>
-                  <td class="table__empty" colspan="2">No responses yet.</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
     <section class="panel dashboard__panel" aria-labelledby="recent-responses">
       <div class="panel__head">
         <h2 class="panel__title" id="recent-responses">Recent responses</h2>
@@ -133,8 +61,6 @@
             <tr>
               <th scope="col">Reference</th>
               <th scope="col">Submitted</th>
-              <th scope="col">Location</th>
-              <th scope="col">Enumerator</th>
               <th scope="col">Pilot</th>
             </tr>
           </thead>
@@ -147,8 +73,6 @@
                   </a>
                 </td>
                 <td>{{ response.submitted_at|date:"j M Y, H:i" }}</td>
-                <td>{{ response.location|default:"—" }}</td>
-                <td>{{ response.enumerator|default:"—" }}</td>
                 <td>
                   {% if response.answers.pilot == "yes" %}
                     <span class="status">Yes</span>
@@ -159,7 +83,7 @@
               </tr>
             {% empty %}
               <tr>
-                <td class="table__empty" colspan="5">No responses yet.</td>
+                <td class="table__empty" colspan="3">No responses yet.</td>
               </tr>
             {% endfor %}
           </tbody>

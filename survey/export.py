@@ -6,7 +6,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-BASE_HEADERS = ["id", "submitted_at", "started_at", "entry", "enumerator", "location"]
+BASE_HEADERS = ["id", "submitted_at", "started_at", "entry"]
 FORMULA_PREFIXES = ("=", "+", "-", "@")
 
 
@@ -37,8 +37,6 @@ def _table(queryset):
             row.submitted_at.isoformat(),
             row.started_at.isoformat() if row.started_at else "",
             row.entry,
-            row.enumerator,
-            row.location,
         ]
         + [_safe_cell(row.answers.get(key, "")) for key in answer_keys]
         for row in rows
@@ -46,7 +44,7 @@ def _table(queryset):
     return headers, data
 
 
-def responses_csv(queryset, filename="rash-ride-responses.csv"):
+def responses_csv(queryset, filename="rush-ride-responses.csv"):
     """Build a CSV download with one row per response and one column per answer."""
     headers, rows = _table(queryset)
 
@@ -58,7 +56,7 @@ def responses_csv(queryset, filename="rash-ride-responses.csv"):
     return response
 
 
-def responses_xlsx(queryset, filename="rash-ride-responses.xlsx"):
+def responses_xlsx(queryset, filename="rush-ride-responses.xlsx"):
     """Build an Excel workbook with one row per response and one column per answer."""
     headers, rows = _table(queryset)
 

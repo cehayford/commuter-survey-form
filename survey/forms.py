@@ -21,6 +21,7 @@ PROBLEM = [
     ("uncertain-time", "Uncertain departure or arrival time"),
     ("changing-fares", "Changing fares"),
     ("late", "Late for work, school or appointments"),
+    ("all", "All of the above"),
     ("none", "No major problem"),
     (OTHER, "Other"),
 ]
@@ -51,8 +52,9 @@ CONCERN = [("extra-cost", "Extra cost"), ("late-vehicle", "Vehicles not leaving 
 class CappedCheckboxSelectMultiple(forms.CheckboxSelectMultiple):
     """A checkbox group that carries its selection limit into the template and JS."""
 
-    def __init__(self, attrs=None, max_choices=None):
+    def __init__(self, attrs=None, max_choices=None, exclusive_values=None):
         self.max_choices = max_choices
+        self.exclusive_values = exclusive_values or ()
         super().__init__(attrs=attrs)
 
 
@@ -60,10 +62,11 @@ def radio_select():
     return forms.RadioSelect(attrs={"class": "option-input"})
 
 
-def checkbox_select(max_choices):
+def checkbox_select(max_choices, exclusive_values=None):
     return CappedCheckboxSelectMultiple(
         attrs={"class": "option-input"},
         max_choices=max_choices,
+        exclusive_values=exclusive_values,
     )
 
 
@@ -170,15 +173,16 @@ class JourneyForm(forms.Form):
     )
 
 
-class ProblemForm(OtherSpecifyMixin, forms.Form):
-    other_pairs = (("problem", "problem_other"),)
+class ProblemForm(ChoiceLimitMixin, OtherSpecifyMixin, forms.Form):
+    choice_limits = (("problems", 3),)
+    other_pairs = (("problems", "problem_other"),)
 
-    problem = forms.ChoiceField(
+    problems = forms.MultipleChoiceField(
         choices=PROBLEM,
-        widget=radio_select(),
+        widget=checkbox_select(3, exclusive_values=("all", "none")),
         label="What is your biggest transport problem?",
-        help_text="Choose the one problem that affects you most.",
-        error_messages={"required": "Choose your biggest transport problem."},
+        help_text="Choose up to three, or choose All of the above.",
+        error_messages={"required": "Choose at least one option."},
     )
     problem_other = forms.CharField(
         max_length=160,
@@ -186,9 +190,19 @@ class ProblemForm(OtherSpecifyMixin, forms.Form):
         label="Please specify",
         widget=text_input(
             "Tell us in a few words",
-            reveal_when="problem:other",
+            reveal_when="problems:other",
         ),
     )
+
+    def clean(self):
+        cleaned = super().clean()
+        selected = set(cleaned.get("problems") or [])
+        if selected & {"all", "none"} and len(selected) > 1:
+            self.add_error(
+                "problems",
+                "Choose All of the above or No major problem on its own.",
+            )
+        return cleaned
 
 
 class ServiceForm(ChoiceLimitMixin, forms.Form):

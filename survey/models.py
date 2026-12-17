@@ -6,8 +6,6 @@ class SurveyResponse(models.Model):
 
     answers = models.JSONField()
     entry = models.CharField(max_length=40, blank=True)
-    enumerator = models.CharField(max_length=40, blank=True)
-    location = models.CharField(max_length=120, blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     submitted_at = models.DateTimeField(auto_now_add=True, db_index=True)
 

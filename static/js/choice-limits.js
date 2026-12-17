@@ -5,6 +5,9 @@ export function initChoiceLimits() {
     const max = Number(group.dataset.maxChoices);
     const inputs = Array.from(group.querySelectorAll('input[type="checkbox"]'));
     const note = group.querySelector("[data-choice-count]");
+    const exclusives = new Set(
+      (group.dataset.exclusiveValues || "").split(",").filter(Boolean),
+    );
     if (!Number.isFinite(max) || max < 1 || !inputs.length) return;
 
     const checkedInputs = () => inputs.filter((input) => input.checked);
@@ -21,6 +24,16 @@ export function initChoiceLimits() {
     group.addEventListener("change", (event) => {
       const target = event.target;
       if (!(target instanceof HTMLInputElement) || target.type !== "checkbox") return;
+
+      if (target.checked && exclusives.has(target.value)) {
+        inputs.forEach((input) => {
+          if (input !== target) input.checked = false;
+        });
+      } else if (target.checked && exclusives.size) {
+        inputs.forEach((input) => {
+          if (exclusives.has(input.value)) input.checked = false;
+        });
+      }
 
       if (checkedInputs().length > max) {
         target.checked = false;

@@ -1,6 +1,6 @@
 {% load survey_tags %}{% with widget=field|widget_type %}
   {% if widget == "radioselect" or widget == "checkboxselectmultiple" %}
-    <fieldset class="question question--choice{% if field|is_conditional %} question--conditional{% endif %}{% if field.errors %} has-error{% endif %}" data-question{% if widget == "checkboxselectmultiple" and field.field.widget.max_choices %} data-max-choices="{{ field.field.widget.max_choices }}"{% endif %}>
+    <fieldset class="question question--choice{% if field|is_conditional %} question--conditional{% endif %}{% if field.errors %} has-error{% endif %}" data-question{% if widget == "checkboxselectmultiple" and field.field.widget.max_choices %} data-max-choices="{{ field.field.widget.max_choices }}"{% endif %}{% if widget == "checkboxselectmultiple" and field.field.widget.exclusive_values %} data-exclusive-values="{{ field.field.widget.exclusive_values|join:',' }}"{% endif %}>
       <legend class="question__label">
         {% if number %}<span class="question__num">{{ number|stringformat:"02d" }}</span>{% endif %}
         <span class="question__text">{{ field.label }}</span>

@@ -1,4 +1,4 @@
-/* Rash Ride commuter survey: white, blue and a blue wordmark block. */
+/* Rush Ride commuter survey: white, blue and a blue wordmark block. */
 
 @font-face {
   font-family: "Mona Sans";
@@ -1094,13 +1094,6 @@ textarea {
   color: #ffffff;
 }
 
-.dashboard__columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem;
-  margin-top: 0.9rem;
-}
-
 .panel {
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -1165,20 +1158,10 @@ textarea {
   text-align: right;
 }
 
-.table .num {
-  color: var(--ink);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 .table__empty {
   padding: 1.5rem 1.25rem;
   color: var(--muted);
   text-align: center !important;
-}
-
-.muted {
-  color: var(--muted);
 }
 
 .status {
@@ -1223,10 +1206,6 @@ textarea {
 
   .options--duo {
     max-width: none;
-  }
-
-  .dashboard__columns {
-    grid-template-columns: 1fr;
   }
 
   .dashboard__actions {

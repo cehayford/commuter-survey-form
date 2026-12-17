@@ -20,7 +20,7 @@ class Study:
 
 
 STUDY = Study(
-    organization="Rash Ride",
+    organization="Rush Ride",
     location="Accra, Ghana",
     title="2-minute commuter survey",
     subtitle=(
@@ -63,8 +63,8 @@ STEPS: tuple[Step, ...] = (
         key="problems",
         nav_label="Your biggest problem",
         title="Your biggest transport problem",
-        intro="Choose the one problem that affects you most.",
-        summary="The single problem that costs you the most time or money.",
+        intro="Choose up to three problems, or choose All of the above.",
+        summary="The problems that cost you the most time or money.",
         form=forms.ProblemForm,
     ),
     Step(

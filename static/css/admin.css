@@ -1,0 +1,34 @@
+@font-face {
+  font-family: "Mona Sans";
+  src: url("../fonts/MonaSans-Variable.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --primary: #155eef;
+  --secondary: #0b3fb3;
+  --header-bg: #0b3fb3;
+  --header-color: #ffffff;
+  --header-branding-color: #ffffff;
+  --header-link-color: #ffffff;
+  --breadcrumbs-bg: #0b3fb3;
+  --breadcrumbs-fg: #dbe8ff;
+  --link-fg: #155eef;
+  --link-hover-color: #0b3fb3;
+  --link-selected-fg: #0b3fb3;
+  --button-bg: #155eef;
+  --button-hover-bg: #0b3fb3;
+  --default-button-bg: #0b3fb3;
+  --default-button-hover-bg: #155eef;
+}
+
+body {
+  font-family: "Mona Sans", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+}
+
+#site-name a {
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}

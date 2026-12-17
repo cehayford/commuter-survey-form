@@ -6,10 +6,9 @@ from .models import SurveyResponse
 
 @admin.register(SurveyResponse)
 class SurveyResponseAdmin(admin.ModelAdmin):
-    list_display = ("id", "submitted_at", "location", "enumerator", "pilot_interest")
-    list_filter = ("submitted_at", "enumerator")
+    list_display = ("id", "submitted_at", "entry", "pilot_interest")
+    list_filter = ("submitted_at",)
     date_hierarchy = "submitted_at"
-    search_fields = ("location", "enumerator")
     readonly_fields = ("submitted_at",)
     actions = ["export_csv"]
 

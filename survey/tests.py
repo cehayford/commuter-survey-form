@@ -3,6 +3,8 @@ from datetime import timedelta
 from io import BytesIO, StringIO
 from unittest import mock
 
+from django.conf import settings
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
@@ -24,7 +26,7 @@ JOURNEY = {
     "fare": "5.00",
 }
 PROBLEM = {
-    "problem": "long-wait",
+    "problems": ["long-wait"],
     "problem_other": "",
 }
 SERVICE = {
@@ -70,9 +72,11 @@ class SurveyFlowTests(TestCase):
         self.assertContains(response, "data-greeting")
         self.assertRegex(response.content.decode(), r"Good (morning|afternoon|evening)")
 
-    def test_landing_does_not_link_to_a_separate_product_site(self):
+    def test_landing_uses_rush_ride_brand_without_stale_links(self):
         response = self.client.get(reverse("survey:landing"))
         self.assertNotContains(response, "rash-go")
+        self.assertNotContains(response, "Rash Ride")
+        self.assertContains(response, "Rush Ride")
         self.assertContains(response, "A two-minute survey about your daily commute.")
 
     def test_declining_records_nothing(self):
@@ -105,14 +109,15 @@ class SurveyFlowTests(TestCase):
         saved = SurveyResponse.objects.get()
         self.assertEqual(saved.answers["start"], "Madina")
         self.assertEqual(saved.answers["fare"], "5.00")
-        self.assertEqual(saved.answers["problem"], "long-wait")
+        self.assertEqual(saved.answers["problems"], ["long-wait"])
         self.assertEqual(saved.answers["features"], ["fixed-time", "guaranteed-seat", "nearby-pickup"])
         self.assertEqual(saved.answers["concern_other"], "Safety on the last stretch")
         self.assertEqual(saved.answers["pilot_name"], "")
         self.assertEqual(saved.answers["pilot_phone"], "")
         self.assertIs(saved.answers["pilot_consent"], False)
-        self.assertEqual(saved.enumerator, "E7")
-        self.assertEqual(saved.location, "Madina")
+        self.assertEqual(saved.entry, "landing")
+        self.assertNotIn("enumerator", saved.answers)
+        self.assertNotIn("location", saved.answers)
         self.assertIsNotNone(saved.started_at)
 
     def test_step_without_consent_redirects_to_consent(self):
@@ -154,10 +159,69 @@ class SurveyFlowTests(TestCase):
         self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
         response = self.client.post(
             reverse("survey:step", kwargs={"step": 1}),
-            {"problem": "other", "problem_other": ""},
+            {"problems": ["other"], "problem_other": ""},
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Please specify.")
+
+    def test_problem_step_renders_multi_select_and_exclusive_hooks(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+        response = self.client.get(reverse("survey:step", kwargs={"step": 1}))
+        self.assertContains(response, "What is your biggest transport problem?")
+        self.assertContains(response, "All of the above")
+        self.assertContains(response, 'data-max-choices="3"')
+        self.assertContains(response, 'data-exclusive-values="all,none"')
+
+    def test_problem_accepts_up_to_three_choices(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+        response = self.client.post(
+            reverse("survey:step", kwargs={"step": 1}),
+            {"problems": ["long-wait", "overcrowding", "late"], "problem_other": ""},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            self.client.session["survey"]["answers"]["problems"],
+            ["long-wait", "overcrowding", "late"],
+        )
+
+    def test_problem_rejects_more_than_three_choices(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+        response = self.client.post(
+            reverse("survey:step", kwargs={"step": 1}),
+            {
+                "problems": ["long-wait", "overcrowding", "late", "changing-fares"],
+                "problem_other": "",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Choose no more than 3.")
+        self.assertNotIn("problems", self.client.session["survey"]["answers"])
+
+    def test_problem_all_and_none_options_are_exclusive(self):
+        self.start()
+        self.client.post(reverse("survey:step", kwargs={"step": 0}), JOURNEY)
+
+        for exclusive in ("all", "none"):
+            response = self.client.post(
+                reverse("survey:step", kwargs={"step": 1}),
+                {"problems": [exclusive, "long-wait"], "problem_other": ""},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(
+                response,
+                "Choose All of the above or No major problem on its own.",
+            )
+            self.assertNotIn("problems", self.client.session["survey"]["answers"])
+
+        response = self.client.post(
+            reverse("survey:step", kwargs={"step": 1}),
+            {"problems": ["all"], "problem_other": ""},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session["survey"]["answers"]["problems"], ["all"])
 
     def test_extra_amount_required_when_willing_to_pay_more(self):
         self.start()
@@ -243,9 +307,9 @@ class ExportTests(TestCase):
     def test_csv_has_header_and_one_row_per_response(self):
         SurveyResponse.objects.create(
             answers={"start": "Madina", "fare": "5", "features": ["fixed-time", "guaranteed-seat"]},
-            enumerator="E1",
+            entry="landing",
         )
-        SurveyResponse.objects.create(answers={"start": "Circle", "fare": "3"}, enumerator="E2")
+        SurveyResponse.objects.create(answers={"start": "Circle", "fare": "3"})
         response = responses_csv(SurveyResponse.objects.all())
         lines = response.content.decode().splitlines()
         self.assertEqual(len(lines), 3)
@@ -270,7 +334,7 @@ class ExportTests(TestCase):
     def test_xlsx_has_header_and_one_row_per_response(self):
         SurveyResponse.objects.create(
             answers={"start": "Madina", "features": ["fixed-time", "guaranteed-seat"]},
-            enumerator="E1",
+            entry="landing",
         )
         response = responses_xlsx(SurveyResponse.objects.all())
         self.assertEqual(
@@ -337,7 +401,7 @@ class DashboardTests(TestCase):
 
         csv_response = self.client.get(reverse("survey:dashboard_export", args=["csv"]))
         self.assertEqual(csv_response["Content-Type"], "text/csv; charset=utf-8")
-        self.assertIn("rash-ride-responses.csv", csv_response["Content-Disposition"])
+        self.assertIn("rush-ride-responses.csv", csv_response["Content-Disposition"])
         self.assertIn("Madina", csv_response.content.decode())
 
         xlsx_response = self.client.get(reverse("survey:dashboard_export", args=["xlsx"]))
@@ -345,7 +409,7 @@ class DashboardTests(TestCase):
             xlsx_response["Content-Type"],
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
-        self.assertIn("rash-ride-responses.xlsx", xlsx_response["Content-Disposition"])
+        self.assertIn("rush-ride-responses.xlsx", xlsx_response["Content-Disposition"])
         sheet = load_workbook(BytesIO(xlsx_response.content))["Responses"]
         self.assertEqual(sheet.max_row, 2)
 
@@ -353,6 +417,33 @@ class DashboardTests(TestCase):
         self.client.force_login(self.staff)
         response = self.client.get(reverse("survey:dashboard_export", args=["pdf"]))
         self.assertEqual(response.status_code, 404)
+
+
+class AdminRoutingTests(TestCase):
+    def test_default_admin_route_is_disabled(self):
+        response = self.client.get("/admin/")
+        self.assertEqual(response.status_code, 404)
+
+    def test_admin_uses_configured_two_segment_path(self):
+        url = reverse("admin:index")
+        self.assertEqual(url, f"/{settings.ADMIN_PATH}/")
+        self.assertEqual(
+            len([segment for segment in url.split("/") if segment]),
+            2,
+        )
+
+    def test_admin_branding_is_company_specific(self):
+        self.assertEqual(admin.site.site_header, "Rush Ride survey administration")
+        self.assertEqual(admin.site.site_title, "Rush Ride survey")
+        self.assertEqual(admin.site.index_title, "Survey management")
+
+    def test_admin_login_uses_custom_branding_and_styles(self):
+        response = self.client.get(reverse("admin:login"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Rush Ride survey administration")
+        self.assertContains(response, "css/admin.css")
+        self.assertNotContains(response, "Django administration")
+        self.assertNotContains(response, "Django site admin")
 
 
 class EnsureAdminCommandTests(TestCase):
